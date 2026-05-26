@@ -1,0 +1,20 @@
+# Railway service config — backend API
+# Setup in Railway:
+#   New Project → Deploy from GitHub repo → set service Root Directory = /backend
+#   (Railway auto-detects this railway.toml and the Dockerfile next to it)
+#
+# Inject these env vars in Railway UI (DATABASE_URL comes from the linked PG addon):
+#   DATABASE_URL          (auto, link Railway Postgres plugin)
+#   CORS_ORIGINS          ["https://your-vercel-frontend.vercel.app"]
+#   PORT                  (auto, do NOT set manually)
+
+[build]
+builder       = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+healthcheckPath    = "/health"
+healthcheckTimeout = 30
+restartPolicyType  = "ON_FAILURE"
+restartPolicyMaxRetries = 5
+numReplicas        = 1

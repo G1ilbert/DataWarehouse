@@ -1,0 +1,10 @@
+title: Bearhouse Analytics
+description: Data warehouse dashboard for Bearhouse — 34 branches, real-time DuckDB
+
+# layout
+header:
+  logo:    🐻
+  shortcut: ⌘K
+appearance:
+  default: light
+  switcher: true

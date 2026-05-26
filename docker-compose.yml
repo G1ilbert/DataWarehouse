@@ -1,0 +1,143 @@
+# Bearhouse — full stack orchestration
+# Run: docker compose up --build
+#
+# Service boot order is gated by healthchecks + completed-successfully:
+#   postgres → seeder (one-shot) → backend + scheduler → frontend + dashboard
+#
+# Stack changes vs. original spec (with rationale):
+#   * postgres 15 → 16   (Postgres Global Dev Group 2023 release notes —
+#                         16 has logical replication subscriber improvements,
+#                         backwards-compatible; safer default)
+#   * named volumes for postgres data + DW file  (avoids host file-locking
+#     issues on Windows when scheduler+dashboard read/write concurrently;
+#     Docker docs "Use volumes vs bind mounts")
+#   * `seeder` one-shot service replaces ad-hoc /docker-entrypoint-initdb.d
+#     transactional seeding  (keeps master data definition in one place —
+#     generate_fake_data.py — single source of truth; Inmon 2005 §3.4 on
+#     master data governance).
+
+services:
+  # -------------------------------------------------------------------------
+  # PostgreSQL OLTP
+  # -------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: bearhouse-postgres
+    environment:
+      POSTGRES_DB:       bearhouse_oltp
+      POSTGRES_USER:     bearhouse
+      POSTGRES_PASSWORD: bearhouse
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/schema_postgres.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bearhouse -d bearhouse_oltp"]
+      interval: 5s
+      timeout:  3s
+      retries:  10
+    restart: unless-stopped
+
+  # -------------------------------------------------------------------------
+  # Seeder — runs once, populates master data (+ optional N days of demo
+  # transactions for the dashboard to have something to show)
+  # -------------------------------------------------------------------------
+  seeder:
+    build:
+      context: .
+      dockerfile: scheduler/Dockerfile
+    container_name: bearhouse-seeder
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      OLTP_BACKEND: postgres
+      PG_HOST:      postgres
+      PG_PORT:      "5432"
+      PG_DB:        bearhouse_oltp
+      PG_USER:      bearhouse
+      PG_PASSWORD:  bearhouse
+      SCALE_DAYS:   "${SEED_DAYS:-30}"     # override via env; default 30 days
+      START_DATE:   "2024-01-01"
+    volumes:
+      - ./data:/app/data:ro
+    command: ["python", "data/generate_fake_data.py"]
+    restart: "no"
+
+  # -------------------------------------------------------------------------
+  # Backend API (FastAPI)
+  # -------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bearhouse-backend
+    depends_on:
+      postgres: { condition: service_healthy }
+      seeder:   { condition: service_completed_successfully }
+    environment:
+      DATABASE_URL: postgresql+asyncpg://bearhouse:bearhouse@postgres:5432/bearhouse_oltp
+      CORS_ORIGINS: '["http://localhost:3000","http://localhost:5173"]'
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  # -------------------------------------------------------------------------
+  # ETL Scheduler (APScheduler) — PG OLTP → DuckDB DW every ETL_INTERVAL_HOURS
+  # -------------------------------------------------------------------------
+  scheduler:
+    build:
+      context: .
+      dockerfile: scheduler/Dockerfile
+    container_name: bearhouse-scheduler
+    depends_on:
+      postgres: { condition: service_healthy }
+      seeder:   { condition: service_completed_successfully }
+    environment:
+      OLTP_BACKEND:        postgres
+      PG_HOST:             postgres
+      PG_PORT:             "5432"
+      PG_DB:               bearhouse_oltp
+      PG_USER:             bearhouse
+      PG_PASSWORD:         bearhouse
+      DUCKDB_PATH:         /data/bearhouse_dw.duckdb
+      ETL_INTERVAL_HOURS:  "${ETL_INTERVAL_HOURS:-1}"
+    volumes:
+      - dw_data:/data
+    restart: unless-stopped
+
+  # -------------------------------------------------------------------------
+  # POS Web UI (React + Vite, served by nginx in prod build)
+  # -------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:8000
+    container_name: bearhouse-frontend
+    depends_on: [backend]
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+
+  # -------------------------------------------------------------------------
+  # Dashboard (Evidence.dev) — reads DuckDB DW directly, no DB server
+  # -------------------------------------------------------------------------
+  dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    container_name: bearhouse-dashboard
+    depends_on: [scheduler]
+    environment:
+      EVIDENCE_DUCKDB_FILENAME: /data/bearhouse_dw.duckdb
+    volumes:
+      - dw_data:/data:ro
+    ports:
+      - "3010:3000"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  dw_data:

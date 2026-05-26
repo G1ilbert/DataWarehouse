@@ -1,0 +1,15 @@
+* text=auto eol=lf
+
+*.png   binary
+*.jpg   binary
+*.duckdb binary
+*.sql   text eol=lf
+*.py    text eol=lf
+*.jsx   text eol=lf
+*.js    text eol=lf
+*.json  text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.md    text eol=lf
+*.sh    text eol=lf
+Dockerfile text eol=lf

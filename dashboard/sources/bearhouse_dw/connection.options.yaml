@@ -1,0 +1,3 @@
+# DuckDB filename — in Docker this resolves to the shared volume at /data
+# Override via EVIDENCE_DUCKDB_FILENAME or this file.
+filename: /data/bearhouse_dw.duckdb

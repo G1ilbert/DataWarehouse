@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# virtualenvs
+.venv/
+venv/
+env/
+
+# Node / frontend / dashboard
+node_modules/
+dist/
+build/
+.vite/
+.evidence/
+.svelte-kit/
+
+# generated data — must NEVER be committed
+*.duckdb
+*.duckdb.wal
+*.db
+*.sqlite
+
+# secrets / local env
+.env
+.env.local
+.env.*.local
+*.pem
+
+# editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# logs
+*.log
+logs/
+
+# Docker
+.docker/
+
+# coverage
+.coverage
+htmlcov/
+coverage.xml
+
+# misc
+*.bak
+*.tmp

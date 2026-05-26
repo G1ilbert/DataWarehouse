@@ -1,0 +1,17 @@
+{
+  "name": "bearhouse-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev":   "evidence dev --host 0.0.0.0 --port 3000",
+    "build": "evidence build",
+    "preview": "evidence preview --host 0.0.0.0 --port 3000",
+    "sources": "evidence sources"
+  },
+  "devDependencies": {
+    "@evidence-dev/core-components": "^4.0.0",
+    "@evidence-dev/evidence":        "^39.0.0",
+    "@evidence-dev/duckdb":          "^2.0.0"
+  }
+}
